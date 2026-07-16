@@ -1,0 +1,292 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+
+<title>AL Safa Fruits & Vegetables</title>
+
+<link rel="stylesheet" href="https://unpkg.com/leaflet/dist/leaflet.css"/>
+<script src="https://unpkg.com/leaflet/dist/leaflet.js"></script>
+
+<style>
+
+/* QATAR THEME */
+:root{
+--primary:#8A1538;
+--dark:#5a0f24;
+--light:#fdf7f9;
+--card:#ffffff;
+--shadow:0 6px 20px rgba(0,0,0,0.08);
+}
+
+body{
+font-family:'Segoe UI',sans-serif;
+margin:0;
+background:var(--light);
+}
+
+header{
+background:linear-gradient(135deg,var(--primary),var(--dark));
+color:white;
+text-align:center;
+padding:20px;
+}
+
+button{
+background:var(--primary);
+color:white;
+border:none;
+padding:10px 15px;
+border-radius:6px;
+cursor:pointer;
+}
+
+.shop-image img{
+width:100%;
+height:250px;
+object-fit:cover;
+}
+
+.container{
+background:var(--card);
+padding:20px;
+margin:20px;
+border-radius:10px;
+box-shadow:var(--shadow);
+text-align:center;
+}
+
+input,textarea{
+padding:10px;
+margin:5px;
+border-radius:6px;
+border:1px solid #ccc;
+width:250px;
+}
+
+#search{
+width:300px;
+padding:10px;
+margin-bottom:10px;
+}
+
+table{
+width:100%;
+border-collapse:collapse;
+}
+
+th{
+background:var(--primary);
+color:white;
+padding:10px;
+}
+
+td{
+padding:8px;
+text-align:center;
+}
+
+tr:nth-child(even){
+background:#f9f9f9;
+}
+
+#map{
+height:300px;
+margin:20px;
+}
+
+.admin{
+display:none;
+background:white;
+padding:20px;
+margin:20px;
+border-radius:10px;
+box-shadow:var(--shadow);
+}
+
+</style>
+</head>
+
+<body>
+
+<header>
+<h1>🇶🇦 AL Safa Fruits & Vegetables</h1>
+<p>Fresh Fruits Delivered</p>
+<button onclick="showAdmin()">Admin</button>
+</header>
+
+<div class="shop-image">
+<img src="https://images.unsplash.com/photo-1610832958506-aa56368176cf">
+</div>
+
+<h2 style="text-align:center;">Delivery Area</h2>
+<div id="map"></div>
+
+<div class="container">
+
+<h2>Place Order</h2>
+
+<input type="text" id="name" placeholder="Your Name"><br>
+<input type="text" id="phone" placeholder="Phone"><br>
+<textarea id="address" placeholder="Address"></textarea><br>
+
+<h3>Search Product</h3>
+<input type="text" id="search" placeholder="Search..." onkeyup="searchProduct()">
+
+<table id="productTable">
+<tr>
+<th>Product</th>
+<th>KG</th>
+</tr>
+</table>
+
+<button onclick="sendOrder()">Place Order</button>
+
+</div>
+
+<!-- ADMIN -->
+<div class="admin" id="adminPanel">
+<h2>Orders</h2>
+<table id="orderTable">
+<tr>
+<th>Name</th>
+<th>Phone</th>
+<th>Address</th>
+<th>Date</th>
+</tr>
+</table>
+</div>
+
+<script>
+
+/* PRODUCTS */
+let products = [
+"Tomato","Potato","Onion","Apple","Banana",
+"Mango","Orange","Grapes","Carrot","Beans"
+];
+
+let table = document.getElementById("productTable");
+
+function loadProducts(){
+table.innerHTML = `
+<tr><th>Product</th><th>KG</th></tr>
+`;
+
+products.forEach(p=>{
+let row = table.insertRow();
+row.insertCell(0).innerText = p;
+row.insertCell(1).innerHTML =
+`<input type="number" min="0" id="${p}">`;
+});
+}
+
+loadProducts();
+
+/* SEARCH */
+function searchProduct(){
+let input = document.getElementById("search").value.toLowerCase();
+let rows = table.getElementsByTagName("tr");
+
+for(let i=1;i<rows.length;i++){
+let txt = rows[i].cells[0].innerText.toLowerCase();
+rows[i].style.display = txt.includes(input) ? "" : "none";
+}
+}
+
+/* MAP */
+let map = L.map('map').setView([25.2854,51.5310],13);
+
+L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png').addTo(map);
+
+L.marker([25.2854,51.5310]).addTo(map)
+.bindPopup("Shop Location");
+
+/* ORDER */
+function sendOrder(){
+
+let name = document.getElementById("name").value;
+let phone = document.getElementById("phone").value;
+let address = document.getElementById("address").value;
+
+if(!name || !phone || !address){
+alert("Fill all details");
+return;
+}
+
+let message = "AL Safa Order\n\n";
+message += "Name: "+name+"\n";
+message += "Phone: "+phone+"\n";
+message += "Address: "+address+"\n\n";
+
+products.forEach(p=>{
+let qty = document.getElementById(p).value;
+if(qty > 0){
+message += p+" - "+qty+" KG\n";
+}
+});
+
+/* SEND TO BACKEND */
+fetch(" https://alsafaaa.onrender.com/order", {
+  method: "POST",
+  headers: {
+    "Content-Type": "application/json"
+  },
+  body: JSON.stringify({
+    name: name,
+    phone: phone,
+    address: address,
+    items: message,
+    date: new Date().toLocaleString()
+  })
+});
+
+/* WHATSAPP */
+window.open("https://wa.me/97455700067?text="+encodeURIComponent(message));
+
+}
+
+/* ADMIN */
+function showAdmin(){
+let pass = prompt("Password:");
+if(pass==="1234"){
+document.getElementById("adminPanel").style.display="block";
+loadOrders();
+}else{
+alert("Wrong");
+}
+}
+
+function loadOrders(){
+
+fetch("http://localhost:5000/orders")
+.then(res => res.json())
+.then(data => {
+
+let table = document.getElementById("orderTable");
+
+table.innerHTML = `
+<tr>
+<th>Name</th>
+<th>Phone</th>
+<th>Address</th>
+<th>Date</th>
+</tr>
+`;
+
+data.forEach(o=>{
+let row = table.insertRow();
+row.insertCell(0).innerText=o.name;
+row.insertCell(1).innerText=o.phone;
+row.insertCell(2).innerText=o.address;
+row.insertCell(3).innerText=o.date;
+});
+
+});
+
+}
+
+</script>
+
+</body>
+</html>
